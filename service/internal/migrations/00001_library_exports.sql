@@ -1,3 +1,4 @@
+-- +goose Up
 -- Acquired Taste: what the receiver keeps. Runs as the acquired_taste role, in its own database on
 -- the homelab Postgres (one role and one database per service; pg_dumpall puts it in the nightly
 -- backup with nothing to configure).

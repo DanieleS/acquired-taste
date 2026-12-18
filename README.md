@@ -12,9 +12,8 @@ recommends nothing I'd want.
 
 | Piece | What it does | State |
 |---|---|---|
-| `playnite-exporter/` | Playnite extension: sends the whole library (every store, hidden games included) with playtime, play count, completion status, score, GameActivity's sessions and SuccessStory's achievements to a receiver, as JSON | 0.1.0, in use |
-| receiver | n8n webhook → Postgres `acquired_taste.library_exports`, every export kept whole (`receiver/schema.sql`) | in use |
-| catalogue | One entry per game, joined across stores through IGDB | to do |
+| `playnite-exporter/` | Playnite extension: sends the whole library (every store, hidden games included) with playtime, play count, completion status, score, GameActivity's sessions and SuccessStory's achievements to the service, as JSON | 0.1.0, in use |
+| `service/` | Go service: receives the exports into Postgres (`library_exports`, every export kept whole) and keeps the catalogue: every copy matched to an IGDB game (store ID, then a title already matched, then IGDB search with an identical title only) and every game described (genres, themes, modes, companies, ratings, similar games) | replacing the n8n workflows |
 | model | Personal, calibrated probability of liking a game, plus an LLM-written explanation | to do |
 | consumers | Free games (Home Assistant's Epic calendar), discounts (IsThereAnyDeal), new releases (IGDB) → Node-RED notification above a threshold, with 👍/👎 feeding back | to do |
 
@@ -34,3 +33,22 @@ before any receiver exists.
 It sends a full export, never deltas: a couple of minutes after Playnite starts, two minutes after
 a game stops (once GameActivity has written the session) and once a day. The schema is documented
 in `ExportModel.cs`.
+
+## The service
+
+One static binary, no runtime around it; it applies its own migrations (`service/internal/migrations`)
+on start. Settings come from the environment:
+
+| Variable | |
+|---|---|
+| `ACQUIRED_TASTE_DB_PASSWORD` | password of the `acquired_taste` role; the URL is built for `postgres:5432/acquired_taste` (`ACQUIRED_TASTE_DB_HOST` to change the host, or `DATABASE_URL` whole) |
+| `ACQUIRED_TASTE_INGEST_TOKEN` | bearer token the extension sends |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | a Twitch application's credentials; without them no catalogue |
+| `CATALOGUE_EVERY` | how often the catalogue runs besides after each export, default `24h` |
+| `LISTEN_ADDR` | default `:8080` |
+
+Endpoints: `POST /api/library` (the export, JSON, gzip allowed, bearer token), `POST
+/api/catalogue/run` (start a catalogue pass now, bearer token), `GET /healthz`.
+
+The image is built by CI and published as `ghcr.io/danieles/acquired-taste` (`latest` and
+`sha-<commit>`), for amd64 and arm64.

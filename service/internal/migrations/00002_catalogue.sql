@@ -1,6 +1,7 @@
+-- +goose Up
 -- Acquired Taste: the catalogue. One row per game (an IGDB game), one row per copy (a Playnite
--- entry: the same game bought on Steam and on Epic is two copies of one game). Built by the n8n
--- workflow "Acquired Taste - catalogue" after each export; idempotent, safe to run again.
+-- entry: the same game bought on Steam and on Epic is two copies of one game). Filled by the service's
+-- catalogue (internal/catalogue) after each export and every night.
 
 -- A title reduced to what tells games apart: lower case, no symbols or spaces, and no trailing
 -- edition (IGDB files those under the game itself). Two rules, cautious on purpose:
@@ -9,6 +10,7 @@
 -- - without one, only known qualifiers before "Edition" go ("Sea of Thieves 2023 Edition"),
 --   so "Anthem Legion of Dawn Edition" keeps its words rather than losing the title.
 -- "Remastered", "Director's Cut" and the like stay: they're often separate games in IGDB.
+-- +goose StatementBegin
 create or replace function normalize_title(t text) returns text
 language plpgsql immutable as $$
 declare
@@ -29,6 +31,7 @@ begin
   return regexp_replace(s, '[^a-z0-9]+', '', 'g');
 end
 $$;
+-- +goose StatementEnd
 
 -- Every copy in the newest export, flattened. The catalogue works from here.
 create or replace view latest_copies as
