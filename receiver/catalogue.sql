@@ -10,14 +10,24 @@
 --   so "Anthem Legion of Dawn Edition" keeps its words rather than losing the title.
 -- "Remastered", "Director's Cut" and the like stay: they're often separate games in IGDB.
 create or replace function normalize_title(t text) returns text
-language sql immutable as $$
-  select regexp_replace(
-           regexp_replace(
-             regexp_replace(
-               lower(coalesce(t, '')),
-               '\s*[-:–—]\s*[^-:–—]*edition$', ''),
-             '\s+((game of the year|goty|definitive|complete|deluxe|ultimate|gold|special|enhanced|standard|premium|anniversary|remastered|[0-9]{4})\s+)+edition$', ''),
-           '[^a-z0-9]+', '', 'g')
+language plpgsql immutable as $$
+declare
+  s text := lower(coalesce(t, ''));
+begin
+  s := replace(s, '&', ' and ');
+  s := regexp_replace(s, '\s*-\s*ce$', '');                    -- Amazon's "- CE" = Collector's Edition
+  s := regexp_replace(s, '\s*[-:–—]\s*[^-:–—]*edition$', '');
+  s := regexp_replace(s, '\s+((game of the year|goty|definitive|complete|deluxe|ultimate|gold|special|enhanced|standard|premium|anniversary|remastered|maximum|collector''s|collectors|[0-9]{4})\s+)+edition$', '');
+  -- Roman numerals II..VIII as whole words (not X or I: Mega Man X, "I Am Bread")
+  s := regexp_replace(s, '\mviii\M', '8', 'g');
+  s := regexp_replace(s, '\mvii\M', '7', 'g');
+  s := regexp_replace(s, '\mvi\M', '6', 'g');
+  s := regexp_replace(s, '\miv\M', '4', 'g');
+  s := regexp_replace(s, '\mv\M', '5', 'g');
+  s := regexp_replace(s, '\miii\M', '3', 'g');
+  s := regexp_replace(s, '\mii\M', '2', 'g');
+  return regexp_replace(s, '[^a-z0-9]+', '', 'g');
+end
 $$;
 
 -- Every copy in the newest export, flattened. The catalogue works from here.

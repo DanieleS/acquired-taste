@@ -23,8 +23,12 @@ const IGDB_AUTH = { oAuth2Api: newCredential('IGDB (Twitch app)') };
 const NORMALIZE = `
 function norm(t) {
   let s = (t || '').toLowerCase();
+  s = s.replace(/&/g, ' and ');
+  s = s.replace(/\\s*-\\s*ce$/, '');
   s = s.replace(/\\s*[-:–—]\\s*[^-:–—]*edition$/, '');
-  s = s.replace(/\\s+((game of the year|goty|definitive|complete|deluxe|ultimate|gold|special|enhanced|standard|premium|anniversary|remastered|[0-9]{4})\\s+)+edition$/, '');
+  s = s.replace(/\\s+((game of the year|goty|definitive|complete|deluxe|ultimate|gold|special|enhanced|standard|premium|anniversary|remastered|maximum|collector's|collectors|[0-9]{4})\\s+)+edition$/, '');
+  const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8' };
+  s = s.replace(/(^|[^a-z0-9])(viii|vii|vi|iv|v|iii|ii)(?=$|[^a-z0-9])/g, (m, pre, r) => pre + ROMAN[r]);
   return s.replace(/[^a-z0-9]+/g, '');
 }`;
 
