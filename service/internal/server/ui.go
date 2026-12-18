@@ -52,8 +52,9 @@ from library_games lg left join labels l using (igdb_id)`).Scan(&out.Library, &o
 	writeJSON(w, http.StatusOK, out)
 }
 
-// queue returns library games without a judgement yet, best reviewed by critics first; games
-// critics never reviewed come last, by IGDB's users.
+// queue returns library games without a judgement yet, best known first (how many ratings the
+// game has on IGDB, critics and users together, the same measure as the history): a famous game
+// is judged at a glance.
 func (s *Server) queue(w http.ResponseWriter, r *http.Request) {
 	limit := intParam(r, "limit", 20, 1, 100)
 	exclude := idsParam(r, "exclude")
@@ -67,8 +68,7 @@ left join labels l using (igdb_id)
 where not lg.hidden
   and not is_labeled(l.status, l.score, l.interest)
   and not (lg.igdb_id = any($2::bigint[]))
-order by g.aggregated_rating desc nulls last,
-         g.rating desc nulls last,
+order by coalesce(g.rating_count, 0) + coalesce(g.aggregated_rating_count, 0) desc,
          lg.playtime_seconds desc nulls last
 limit $1`, limit, exclude)
 	if err != nil {
