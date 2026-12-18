@@ -13,7 +13,7 @@ recommends nothing I'd want.
 | Piece | What it does | State |
 |---|---|---|
 | `playnite-exporter/` | Playnite extension: sends the whole library (every store, hidden games included) with playtime, play count, completion status, score, GameActivity's sessions and SuccessStory's achievements to the service, as JSON | 0.1.0, in use |
-| `service/` | Go service: receives the exports into Postgres (`library_exports`, every export kept whole) and keeps the catalogue: every copy matched to an IGDB game (store ID, then a title already matched, then IGDB search with an identical title only) and every game described (genres, themes, modes, companies, ratings, similar games) | replacing the n8n workflows |
+| `service/` | Go service: receives the exports into Postgres (`library_exports`, every export kept whole) and keeps the catalogue: every copy matched to an IGDB game (store ID, then a title already matched, then IGDB search with an identical title only) and every game described (genres, themes, modes, companies, ratings, similar games) | in use (taste.davidespecchia.com) |
 | model | Personal, calibrated probability of liking a game, plus an LLM-written explanation | to do |
 | consumers | Free games (Home Assistant's Epic calendar), discounts (IsThereAnyDeal), new releases (IGDB) → Node-RED notification above a threshold, with 👍/👎 feeding back | to do |
 
