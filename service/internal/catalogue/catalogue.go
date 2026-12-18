@@ -574,9 +574,13 @@ on conflict (igdb_id) do update set
 
 func (c *Catalogue) describe(ctx context.Context) (int, error) {
 	rows, err := c.db.Query(ctx, `
-select distinct c.igdb_id
-from copies c left join games g on g.igdb_id = c.igdb_id
-where c.igdb_id is not null and (g.igdb_id is null or g.fetched_at < now() - interval '30 days')`)
+with wanted as (
+  select igdb_id from copies where igdb_id is not null
+  union
+  select igdb_id from ratings)  -- games rated from the web, played outside the library
+select w.igdb_id
+from wanted w left join games g using (igdb_id)
+where g.igdb_id is null or g.fetched_at < now() - interval '30 days'`)
 	if err != nil {
 		return 0, err
 	}

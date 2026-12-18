@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1a1624"/>
+  <!-- a spoon: an acquired taste, one spoonful at a time -->
+  <g transform="rotate(-38 256 256)" fill="#f3f1f6">
+    <ellipse cx="256" cy="168" rx="74" ry="98"/>
+    <rect x="238" y="250" width="36" height="190" rx="18"/>
+  </g>
+</svg>

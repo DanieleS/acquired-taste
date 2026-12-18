@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danieles/acquired-taste/service/internal/igdb"
+	"github.com/danieles/acquired-taste/service/internal/web"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -22,18 +24,31 @@ type Catalogue interface{ Kick() }
 type Server struct {
 	db        *pgxpool.Pool
 	token     string
-	catalogue Catalogue // nil when IGDB isn't configured
+	catalogue Catalogue    // nil when IGDB isn't configured
+	igdb      *igdb.Client // nil when IGDB isn't configured
 }
 
 // An export is a few hundred KB; this leaves room for a library many times the size.
 const maxExport = 64 << 20
 
-func New(db *pgxpool.Pool, ingestToken string, catalogue Catalogue) http.Handler {
-	s := &Server{db: db, token: ingestToken, catalogue: catalogue}
+// New builds the handler. The extension's endpoints check the bearer token here; everything else
+// (the web app and its API) sits behind the reverse proxy's login, which Traefik puts in front of
+// every path but these.
+func New(db *pgxpool.Pool, ingestToken string, catalogue Catalogue, client *igdb.Client) http.Handler {
+	s := &Server{db: db, token: ingestToken, catalogue: catalogue, igdb: client}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /api/library", s.withToken(s.receiveLibrary))
 	mux.HandleFunc("POST /api/catalogue/run", s.withToken(s.runCatalogue))
+
+	mux.HandleFunc("GET /api/stats", s.stats)
+	mux.HandleFunc("GET /api/queue", s.queue)
+	mux.HandleFunc("GET /api/discover", s.discover)
+	mux.HandleFunc("GET /api/search", s.search)
+	mux.HandleFunc("GET /api/ratings", s.recentRatings)
+	mux.HandleFunc("PUT /api/ratings/{id}", s.putRating)
+	mux.HandleFunc("DELETE /api/ratings/{id}", s.deleteRating)
+	mux.Handle("GET /", web.Handler())
 	return mux
 }
 
@@ -110,6 +125,17 @@ returning id`, head.ExportedAt, head.Reason, head.Machine, head.Schema, len(head
 		slog.Error("store export", "err", err)
 		http.Error(w, "could not store the export", http.StatusInternalServerError)
 		return
+	}
+	// Web ratings the extension has written into Playnite stop being pending: Playnite is the
+	// source of truth for them again.
+	if tag, err := s.db.Exec(r.Context(), `
+update ratings r set synced_at = now()
+from playnite_labels p
+where p.igdb_id = r.igdb_id and r.synced_at is null
+  and p.status is not distinct from r.status and p.score is not distinct from r.score`); err != nil {
+		slog.Warn("mark ratings synced", "err", err)
+	} else if n := tag.RowsAffected(); n > 0 {
+		slog.Info("ratings now in playnite", "count", n)
 	}
 	slog.Info("export received", "id", id, "games", len(head.Games), "reason", deref(head.Reason), "machine", deref(head.Machine))
 	if s.catalogue != nil {

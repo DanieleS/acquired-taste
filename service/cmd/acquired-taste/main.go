@@ -51,8 +51,10 @@ func main() {
 	defer pool.Close()
 
 	var cat server.Catalogue
+	var client *igdb.Client
 	if cfg.HasIGDB() {
-		c := catalogue.New(pool, igdb.New(cfg.IGDBClientID, cfg.IGDBClientSecret))
+		client = igdb.New(cfg.IGDBClientID, cfg.IGDBClientSecret)
+		c := catalogue.New(pool, client)
 		go c.Loop(ctx, cfg.CatalogueEvery)
 		c.Kick() // catch up on whatever arrived while the service was down
 		cat = c
@@ -63,7 +65,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           server.New(pool, cfg.IngestToken, cat),
+		Handler:           server.New(pool, cfg.IngestToken, cat, client),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       2 * time.Minute,
 	}

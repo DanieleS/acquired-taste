@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Acquired Taste</title>
+<meta name="theme-color" content="#1a1624" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f4f9" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><div class="backdrop-img" id="backdrop"></div></div>
+
+<header class="bar">
+  <nav class="tabs" aria-label="Sezioni">
+    <a href="#libreria" data-view="libreria">Libreria</a>
+    <a href="#storico" data-view="storico">Storico</a>
+    <a href="#cerca" data-view="cerca">Cerca</a>
+    <a href="#votati" data-view="votati">Votati</a>
+  </nav>
+  <p class="progress" id="progress" aria-live="polite"></p>
+</header>
+
+<main id="main">
+  <!-- Storico: choose a console first -->
+  <section class="pane" id="pane-storico" hidden>
+    <h1 class="pane-title">Su cosa hai giocato?</h1>
+    <p class="pane-lede">Scegli una console: ti mostro i suoi giochi più noti, dal più famoso in giù. Riconoscerli è più rapido che ricordarli.</p>
+    <div class="platforms" id="platforms"></div>
+  </section>
+
+  <!-- Cerca -->
+  <section class="pane" id="pane-cerca" hidden>
+    <form class="search" id="search-form" role="search">
+      <label class="visually-hidden" for="search-input">Cerca un gioco</label>
+      <input id="search-input" type="search" placeholder="Cerca un gioco su IGDB" autocomplete="off" enterkeyhint="search">
+    </form>
+    <ul class="results" id="search-results"></ul>
+  </section>
+
+  <!-- Votati -->
+  <section class="pane" id="pane-votati" hidden>
+    <h1 class="pane-title">Votati dal web</h1>
+    <ul class="results" id="rated-list"></ul>
+  </section>
+
+  <!-- The card: one game at a time -->
+  <section class="stage" id="stage" hidden aria-live="polite"></section>
+  <section class="pane empty" id="empty" hidden></section>
+</main>
+
+<template id="card-tpl">
+  <article class="card">
+    <figure class="cover"><img alt="" decoding="async"><span class="cover-fallback" hidden></span></figure>
+    <div class="about">
+      <h1 class="title"></h1>
+      <p class="facts"></p>
+      <p class="genres"></p>
+    </div>
+    <div class="judge">
+      <div class="group status" role="radiogroup" aria-label="Com'è andata">
+        <button type="button" role="radio" data-status="not_played">Non giocato<kbd>N</kbd></button>
+        <button type="button" role="radio" data-status="tried">Provato<kbd>P</kbd></button>
+        <button type="button" role="radio" data-status="playing">In corso<kbd>C</kbd></button>
+        <button type="button" role="radio" data-status="finished">Finito<kbd>F</kbd></button>
+        <button type="button" role="radio" data-status="abandoned">Abbandonato<kbd>A</kbd></button>
+      </div>
+      <div class="group score" role="radiogroup" aria-label="Quanto ti è piaciuto">
+        <button type="button" role="radio" data-score="20"><span>Brutto</span><kbd>1</kbd></button>
+        <button type="button" role="radio" data-score="40"><span>Così così</span><kbd>2</kbd></button>
+        <button type="button" role="radio" data-score="60"><span>Buono</span><kbd>3</kbd></button>
+        <button type="button" role="radio" data-score="80"><span>Bello</span><kbd>4</kbd></button>
+        <button type="button" role="radio" data-score="100"><span>Capolavoro</span><kbd>5</kbd></button>
+      </div>
+      <div class="group interest" role="radiogroup" aria-label="Ti interessa?" hidden>
+        <button type="button" role="radio" data-interest="yes">Mi interessa<kbd>S</kbd></button>
+        <button type="button" role="radio" data-interest="maybe">Boh<kbd>B</kbd></button>
+        <button type="button" role="radio" data-interest="no">Non fa per me<kbd>X</kbd></button>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="quiet" data-act="undo">Annulla<kbd>Z</kbd></button>
+      <button type="button" class="quiet" data-act="skip"><span>Salta</span><kbd>␣</kbd></button>
+      <button type="button" class="next" data-act="next" disabled>Salva<kbd>↵</kbd></button>
+    </div>
+  </article>
+</template>
+</body>
+</html>

@@ -13,7 +13,7 @@ recommends nothing I'd want.
 | Piece | What it does | State |
 |---|---|---|
 | `playnite-exporter/` | Playnite extension: sends the whole library (every store, hidden games included) with playtime, play count, completion status, score, GameActivity's sessions and SuccessStory's achievements to the service, as JSON | 0.1.0, in use |
-| `service/` | Go service: receives the exports into Postgres (`library_exports`, every export kept whole) and keeps the catalogue: every copy matched to an IGDB game (store ID, then a title already matched, then IGDB search with an identical title only) and every game described (genres, themes, modes, companies, ratings, similar games) | in use (taste.davidespecchia.com) |
+| `service/` | Go service and web app: receives the exports into Postgres (`library_exports`, every export kept whole) and keeps the catalogue: every copy matched to an IGDB game (store ID, then a title already matched, then IGDB search with an identical title only) and every game described (genres, themes, modes, companies, ratings, similar games) | in use (taste.davidespecchia.com) |
 | model | Personal, calibrated probability of liking a game, plus an LLM-written explanation | to do |
 | consumers | Free games (Home Assistant's Epic calendar), discounts (IsThereAnyDeal), new releases (IGDB) → Node-RED notification above a threshold, with 👍/👎 feeding back | to do |
 
@@ -47,8 +47,16 @@ on start. Settings come from the environment:
 | `CATALOGUE_EVERY` | how often the catalogue runs besides after each export, default `24h` |
 | `LISTEN_ADDR` | default `:8080` |
 
-Endpoints: `POST /api/library` (the export, JSON, gzip allowed, bearer token), `POST
-/api/catalogue/run` (start a catalogue pass now, bearer token), `GET /healthz`.
+Endpoints for the extension, with the bearer token: `POST /api/library` (the export, JSON, gzip
+allowed), `POST /api/catalogue/run` (a catalogue pass now); and `GET /healthz`.
+
+Everything else is the web app (`service/internal/web/static`: plain HTML, CSS and JavaScript, no
+framework, no build) and its JSON API. It has no login of its own: the reverse proxy puts one in
+front of every path but the extension's. It judges one game at a time: the library's games still
+without a judgement (played ones first), a console's best-known games to rebuild years of history by
+recognition, and any game found by name. Judgements land in `ratings`, one per IGDB game; for a game
+in Playnite a web judgement is pending until an export shows Playnite holding it, after which
+Playnite is the source of truth again (view `labels`).
 
 The image is built by CI and published as `ghcr.io/danieles/acquired-taste` (`latest` and
 `sha-<commit>`), for amd64 and arm64.

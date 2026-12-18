@@ -1,0 +1,384 @@
+/* Acquired Taste — one game at a time. The cover is the room: blurred behind everything, it tints
+   the page for each game; everything else stays quiet and monochrome. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark light;
+  --ink: #f3f1f6;
+  --ink-soft: rgb(243 241 246 / .68);
+  --ink-faint: rgb(243 241 246 / .42);
+  --veil: rgb(22 18 32 / .74);
+  --surface: rgb(255 255 255 / .07);
+  --surface-hover: rgb(255 255 255 / .13);
+  --line: rgb(255 255 255 / .14);
+  --chosen: #f3f1f6;
+  --on-chosen: #1a1624;
+  --focus: #f3f1f6;
+  --radius-cover: 10px;
+  --radius-group: 14px;
+  --pad: clamp(16px, 4vw, 28px);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ink: #1c1826;
+    --ink-soft: rgb(28 24 38 / .68);
+    --ink-faint: rgb(28 24 38 / .45);
+    --veil: rgb(248 246 251 / .78);
+    --surface: rgb(28 24 38 / .06);
+    --surface-hover: rgb(28 24 38 / .11);
+    --line: rgb(28 24 38 / .14);
+    --chosen: #1c1826;
+    --on-chosen: #f8f6fb;
+    --focus: #1c1826;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  font-family: "Archivo", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 420;
+  line-height: 1.45;
+  color: var(--ink);
+  background: #1a1624;
+  -webkit-font-smoothing: antialiased;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+@media (prefers-color-scheme: light) { body { background: #f6f4f9; } }
+
+/* --- The room ----------------------------------------------------------------------------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--veil);
+}
+.backdrop-img {
+  position: absolute;
+  inset: -12%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(56px) saturate(1.5);
+  transform: scale(1.15);
+  opacity: 0;
+  transition: opacity .6s var(--ease);
+}
+.backdrop-img.on { opacity: 1; }
+
+/* --- Bar ---------------------------------------------------------------------------------- */
+
+.bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px var(--pad) 0;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.tabs { display: flex; gap: 4px; margin-left: -10px; }
+.tabs a {
+  font-stretch: 112%;
+  font-weight: 620;
+  font-size: .98rem;
+  color: var(--ink-faint);
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.tabs a:hover { color: var(--ink-soft); }
+.tabs a[aria-current="page"] { color: var(--ink); }
+
+.progress {
+  margin: 0;
+  font-size: .88rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px var(--pad) 40px;
+}
+
+/* --- The card ----------------------------------------------------------------------------- */
+
+.card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  justify-items: center;
+}
+
+.cover {
+  margin: 8px 0 0;
+  width: min(62vw, 300px, 34vh * .75);
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-cover);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / .55), 0 0 0 1px var(--line);
+  position: relative;
+}
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 1.4rem;
+  line-height: 1.05;
+  color: var(--ink-soft);
+}
+.cover-fallback[hidden] { display: none; }
+
+.about { text-align: center; max-width: 34rem; }
+
+.title {
+  margin: 0;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(1.75rem, 6.4vw, 3.1rem);
+  line-height: 1.02;
+  letter-spacing: -.012em;
+  text-wrap: balance;
+}
+
+.facts {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.genres {
+  margin: 4px 0 0;
+  font-size: .9rem;
+  color: var(--ink-faint);
+}
+.genres:empty, .facts:empty { display: none; }
+
+/* --- Judging ------------------------------------------------------------------------------ */
+
+.judge {
+  width: 100%;
+  max-width: 34rem;
+  display: grid;
+  gap: 12px;
+}
+
+.group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.group[hidden] { display: none; }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.status button, .interest button {
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 560;
+  transition: background .15s, color .15s;
+}
+.status button:hover, .interest button:hover { background: var(--surface-hover); }
+.status button[aria-checked="true"], .interest button[aria-checked="true"] {
+  background: var(--chosen);
+  color: var(--on-chosen);
+  box-shadow: none;
+}
+
+/* The score is one gauge, not five buttons: choosing "Bello" fills up to it. */
+.score {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+.score button {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 12px 4px 10px;
+  background: var(--surface);
+  font-size: .9rem;
+  font-weight: 560;
+  line-height: 1.15;
+  transition: background .15s, color .15s;
+}
+.score button:hover { background: var(--surface-hover); }
+.score button.filled { background: color-mix(in srgb, var(--chosen) 82%, transparent); color: var(--on-chosen); }
+.score button[aria-checked="true"] { background: var(--chosen); color: var(--on-chosen); }
+.score[aria-disabled="true"] { opacity: .45; }
+
+kbd {
+  display: none;
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 600;
+  opacity: .5;
+  margin-left: 6px;
+}
+.score kbd { margin-left: 0; }
+@media (hover: hover) and (pointer: fine) { kbd { display: inline; } }
+
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 34rem;
+}
+.actions .quiet { padding: 10px 12px; color: var(--ink-soft); border-radius: 8px; }
+.actions .quiet:hover { color: var(--ink); }
+.actions .quiet:disabled { opacity: .35; cursor: default; }
+.actions .next {
+  margin-left: auto;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: var(--chosen);
+  color: var(--on-chosen);
+  font-weight: 650;
+  font-stretch: 110%;
+}
+.actions .next:disabled { background: var(--surface); color: var(--ink-faint); cursor: default; }
+
+/* The one moment of motion: the judged game leaves, the next arrives. */
+.card.leaving { animation: leave .32s var(--ease) forwards; }
+.card.arriving .cover { animation: arrive .42s var(--ease); }
+@keyframes leave { to { opacity: 0; transform: translateX(-28px) rotate(-1.5deg); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+
+@media (min-width: 900px) {
+  .card {
+    grid-template-columns: minmax(260px, 380px) minmax(0, 640px);
+    grid-template-areas: "cover about" "cover judge" "cover actions";
+    grid-template-rows: auto auto 1fr;
+    justify-content: center;
+    justify-items: start;
+    column-gap: 56px;
+    row-gap: 22px;
+  }
+  .stage:not([hidden]) {
+    min-height: calc(100vh - 110px);
+    display: grid;
+    align-content: center;
+  }
+  .cover { grid-area: cover; width: 100%; margin: 0; }
+  .judge, .actions { max-width: none; }
+  .status button, .interest button { padding: 9px 13px; }
+  .about { grid-area: about; text-align: left; align-self: end; }
+  .judge { grid-area: judge; }
+  .group { justify-content: flex-start; }
+  .actions { grid-area: actions; align-self: start; justify-content: flex-start; }
+}
+
+/* --- Panes -------------------------------------------------------------------------------- */
+
+.pane { max-width: 40rem; margin: 0 auto; padding-top: 4vh; }
+.pane[hidden], .stage[hidden] { display: none; }
+
+.pane-title {
+  margin: 0;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  line-height: 1.05;
+}
+.pane-lede { color: var(--ink-soft); margin: 10px 0 26px; max-width: 34rem; }
+
+.platforms { display: grid; gap: 22px; }
+.family h2 { margin: 0 0 8px; font-size: .95rem; font-weight: 600; color: var(--ink-soft); }
+.family div { display: flex; flex-wrap: wrap; gap: 6px; }
+.family button {
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 560;
+}
+.family button:hover { background: var(--surface-hover); }
+
+.search input {
+  width: 100%;
+  font: inherit;
+  font-size: 1.15rem;
+  color: var(--ink);
+  padding: 14px 18px;
+  border-radius: var(--radius-group);
+  border: 0;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.search input::placeholder { color: var(--ink-faint); }
+
+.results { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.results button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  padding: 8px;
+  border-radius: 10px;
+}
+.results button:hover { background: var(--surface); }
+.results img, .results .thumb {
+  width: 44px;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--surface);
+}
+.results strong { display: block; font-weight: 620; }
+.results small { color: var(--ink-soft); font-size: .86rem; }
+.results .verdict { font-size: .86rem; color: var(--ink-soft); white-space: nowrap; }
+
+.empty p { color: var(--ink-soft); max-width: 32rem; }
+.empty a { color: var(--ink); }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

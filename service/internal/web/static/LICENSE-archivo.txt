@@ -1,0 +1,2 @@
+archivo.woff2 is Archivo by Omnibus-Type (https://github.com/Omnibus-Type/Archivo), licensed under
+the SIL Open Font License 1.1 (https://openfontlicense.org), as packaged by Fontsource.
