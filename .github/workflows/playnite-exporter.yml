@@ -112,12 +112,12 @@ jobs:
           $out = "$env:PROJECT_DIR/bin/Release"
           Remove-Item "$out/*.pdb" -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path "$out/*" -DestinationPath "dist/AcquiredTasteExporter_$version.zip" -Force
-          Move-Item "dist/AcquiredTasteExporter_$version.zip" "dist/AcquiredTasteExporter_$version.pext" -Force
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/AcquiredTaste_$version.zip" -Force
+          Move-Item "dist/AcquiredTaste_$version.zip" "dist/AcquiredTaste_$version.pext" -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AcquiredTasteExporter
+          name: AcquiredTaste
           path: dist/*.pext
 
       # A tag pushed by hand still publishes what it built.
@@ -125,7 +125,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/exporter-v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Playnite exporter ${{ github.ref_name }}
+          name: Acquired Taste for Playnite ${{ github.ref_name }}
           files: dist/*.pext
 
   release:
@@ -140,7 +140,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: AcquiredTasteExporter
+          name: AcquiredTaste
           path: dist
 
       - uses: actions/download-artifact@v4
@@ -168,4 +168,4 @@ jobs:
             git push origin HEAD:main
           fi
           git push origin "exporter-v$VERSION"
-          gh release create "exporter-v$VERSION" dist/*.pext --title "Playnite exporter $VERSION" --notes-file release-notes.md
+          gh release create "exporter-v$VERSION" dist/*.pext --title "Acquired Taste for Playnite $VERSION" --notes-file release-notes.md

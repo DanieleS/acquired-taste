@@ -8,7 +8,7 @@ docker run --rm -v "$root":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
   dotnet build "$proj/AcquiredTaste.Exporter.csproj" -c Release -nologo -v quiet
 version=$(sed -n 's/^Version:[[:space:]]*//p' "$root/$proj/extension.yaml" | tr -d '\r')
 mkdir -p "$root/dist"
-out="$root/dist/AcquiredTasteExporter_$version.pext"
+out="$root/dist/AcquiredTaste_$version.pext"
 rm -f "$out"
 (cd "$root/$proj/bin/Release" && zip -q -X "$out" AcquiredTaste.Exporter.dll extension.yaml)
 echo "$out"

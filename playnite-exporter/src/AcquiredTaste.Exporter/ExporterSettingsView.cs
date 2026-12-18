@@ -27,7 +27,11 @@ namespace AcquiredTaste.Exporter
             panel.Children.Add(token);
             Hint("Sent as \"Authorization: Bearer <token>\". Kept by Playnite in plain text with the other settings.");
 
+            Hint("Acquired Taste's: https://taste.davidespecchia.com/api/library. The ratings from the web are read beside it, at …/api/library/labels.");
+
             Check("Send automatically: at startup, after each game and once a day", nameof(ExporterSettings.Automatic));
+            Check("Write the ratings given from the web into Playnite", nameof(ExporterSettings.WriteRatings));
+            Hint("Completion status, score, and a tag for interest (Interesse: sì / boh / no). Checked every 15 minutes and before each export.");
             Check("Include hidden games", nameof(ExporterSettings.IncludeHidden));
             Check("Compress the body (gzip)", nameof(ExporterSettings.Gzip));
             Hint("Only if the receiver unpacks Content-Encoding: gzip.");

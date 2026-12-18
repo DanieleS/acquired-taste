@@ -19,13 +19,17 @@ namespace AcquiredTaste.Exporter
         private string token = "";
         public string Token { get => token; set => SetValue(ref token, value); }
 
-        // Off by default: not every receiver unpacks a gzip body (n8n's webhook, for one, may not).
+        // Off by default, for receivers that don't unpack a gzip body. Acquired Taste's service does.
         private bool gzip;
         public bool Gzip { get => gzip; set => SetValue(ref gzip, value); }
 
         // Hiding a game is itself a judgement, so hidden games go along unless turned off.
         private bool includeHidden = true;
         public bool IncludeHidden { get => includeHidden; set => SetValue(ref includeHidden, value); }
+
+        // Write into Playnite the ratings given from the web app (status, score, interest tag).
+        private bool writeRatings = true;
+        public bool WriteRatings { get => writeRatings; set => SetValue(ref writeRatings, value); }
 
         // Send on startup, after each session and once a day. Off: only by hand, from the menu.
         private bool automatic = true;
@@ -77,6 +81,7 @@ namespace AcquiredTaste.Exporter
             Gzip = other.Gzip;
             IncludeHidden = other.IncludeHidden;
             Automatic = other.Automatic;
+            WriteRatings = other.WriteRatings;
         }
     }
 }

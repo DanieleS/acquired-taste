@@ -9,9 +9,8 @@ using System.Threading.Tasks;
 
 namespace AcquiredTaste.Exporter
 {
-    // POSTs the export as JSON to whatever receives it. The receiver is deliberately not baked in:
-    // an n8n webhook today, the taste engine's own service tomorrow; all it needs is a URL that
-    // takes a JSON body and, optionally, checks a bearer token.
+    // POSTs the export as JSON to Acquired Taste's service (or any URL that takes a JSON body and,
+    // optionally, checks a bearer token).
     internal static class Sender
     {
         private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };

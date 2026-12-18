@@ -39,6 +39,7 @@ func New(db *pgxpool.Pool, ingestToken string, catalogue Catalogue, client *igdb
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /api/library", s.withToken(s.receiveLibrary))
+	mux.HandleFunc("GET /api/library/labels", s.withToken(s.pendingLabels))
 	mux.HandleFunc("POST /api/catalogue/run", s.withToken(s.runCatalogue))
 
 	mux.HandleFunc("GET /api/stats", s.stats)
@@ -127,12 +128,15 @@ returning id`, head.ExportedAt, head.Reason, head.Machine, head.Schema, len(head
 		return
 	}
 	// Web ratings the extension has written into Playnite stop being pending: Playnite is the
-	// source of truth for them again.
+	// source of truth for them again. A rating without a status or a score leaves Playnite's as
+	// they were (see pendingLabels), so only what it does say must match.
 	if tag, err := s.db.Exec(r.Context(), `
 update ratings r set synced_at = now()
 from playnite_labels p
 where p.igdb_id = r.igdb_id and r.synced_at is null
-  and p.status is not distinct from r.status and p.score is not distinct from r.score`); err != nil {
+  and (r.status is null or p.status is not distinct from r.status)
+  and (r.score is null or p.score is not distinct from r.score)
+  and p.interest is not distinct from r.interest`); err != nil {
 		slog.Warn("mark ratings synced", "err", err)
 	} else if n := tag.RowsAffected(); n > 0 {
 		slog.Info("ratings now in playnite", "count", n)

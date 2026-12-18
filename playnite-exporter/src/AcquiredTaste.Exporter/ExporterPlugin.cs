@@ -13,13 +13,17 @@ using Playnite.SDK.Plugins;
 
 namespace AcquiredTaste.Exporter
 {
-    // Sends the whole Playnite library, with GameActivity's sessions and SuccessStory's
-    // achievements, to Acquired Taste's receiver. When:
+    // Acquired Taste's side in Playnite. Writes into Playnite the ratings given from the web app
+    // (see LabelSync), every quarter of an hour and before each export; and sends the whole
+    // library, with GameActivity's sessions and SuccessStory's achievements, to the service. When:
     // - a couple of minutes after Playnite starts, once the library integrations have synced;
     // - after a game stops, once GameActivity has written the session;
-    // - once a day, for whatever changed in between (an import, a game hidden, a score set).
+    // - once a day, for whatever changed in between (an import, a game hidden, a score set);
+    // - right after ratings from the web were written, so the service sees them in Playnite.
     // A full export every time rather than deltas: it's a megabyte or two, the receiver keeps
     // every one, and the history of snapshots is itself data (how playtime and judgements move).
+    // (The class keeps its old name, like the assembly and the extension's id, so Playnite updates
+    // the installed extension in place, settings included.)
     public class ExporterPlugin : GenericPlugin
     {
         private static readonly ILogger logger = LogManager.GetLogger();
@@ -28,11 +32,13 @@ namespace AcquiredTaste.Exporter
         private static readonly TimeSpan AfterGame = TimeSpan.FromMinutes(2);
         private static readonly TimeSpan Daily = TimeSpan.FromHours(24);
         private static readonly TimeSpan DailyCheck = TimeSpan.FromHours(1);
+        private static readonly TimeSpan LabelsEvery = TimeSpan.FromMinutes(15);
         private const string FailureNotification = "acquired-taste-export-failed";
 
         private readonly SemaphoreSlim running = new SemaphoreSlim(1, 1);
         private readonly Timer pending;
         private readonly Timer daily;
+        private readonly Timer labels;
         private string pendingReason;
         private readonly object gate = new object();
 
@@ -49,6 +55,7 @@ namespace AcquiredTaste.Exporter
             Settings = new ExporterSettings(this);
             pending = new Timer(_ => RunPending(), null, Timeout.Infinite, Timeout.Infinite);
             daily = new Timer(_ => CheckDaily(), null, Timeout.Infinite, Timeout.Infinite);
+            labels = new Timer(_ => CheckLabels(), null, Timeout.Infinite, Timeout.Infinite);
         }
 
         private string StatePath => Path.Combine(GetPluginUserDataPath(), "state.json");
@@ -57,6 +64,7 @@ namespace AcquiredTaste.Exporter
         {
             Schedule("startup", AfterStartup);
             daily.Change(DailyCheck, DailyCheck);
+            labels.Change(LabelsEvery, LabelsEvery);
         }
 
         public override void OnGameStopped(OnGameStoppedEventArgs args) => Schedule("game-stopped", AfterGame);
@@ -65,6 +73,7 @@ namespace AcquiredTaste.Exporter
         {
             pending.Dispose();
             daily.Dispose();
+            labels.Dispose();
         }
 
         public override ISettings GetSettings(bool firstRunSettings) => Settings;
@@ -76,7 +85,7 @@ namespace AcquiredTaste.Exporter
             yield return new MainMenuItem
             {
                 MenuSection = "@Acquired Taste",
-                Description = "Send the library now",
+                Description = "Sync now: write the web's ratings, send the library",
                 Action = _ => Task.Run(() => Export("manual", interactive: true)),
             };
             yield return new MainMenuItem
@@ -116,7 +125,14 @@ namespace AcquiredTaste.Exporter
             if (last == null || DateTime.UtcNow - last.Value >= Daily) Export("daily", interactive: false);
         }
 
-        private void Export(string reason, bool interactive)
+        // Ratings from the web, between exports: an export follows only if something was written.
+        private void CheckLabels()
+        {
+            if (!Settings.Automatic || !Settings.WriteRatings) return;
+            Export("labels", interactive: false, onlyIfLabels: true);
+        }
+
+        private void Export(string reason, bool interactive, bool onlyIfLabels = false)
         {
             var url = (Settings.EndpointUrl ?? "").Trim();
             if (url.Length == 0)
@@ -129,12 +145,34 @@ namespace AcquiredTaste.Exporter
             try
             {
                 var started = DateTime.UtcNow;
+                // First the ratings from the web, so this very export shows them in Playnite. Not
+                // getting them is no reason to skip the export: they wait for the next time.
+                var written = 0;
+                string labelsError = null;
+                if (Settings.WriteRatings)
+                {
+                    try
+                    {
+                        written = LabelSync.Apply(PlayniteApi, LabelSync.Fetch(url, Settings.Token).GetAwaiter().GetResult());
+                    }
+                    catch (Exception e)
+                    {
+                        labelsError = e is AggregateException la && la.InnerException != null ? la.InnerException.Message : e.Message;
+                        logger.Warn(e, "Fetching the ratings from the web failed");
+                    }
+                }
+                if (onlyIfLabels && written == 0)
+                {
+                    if (labelsError != null) State.RecordLabelsError(labelsError);
+                    return;
+                }
                 var export = ExportBuilder.Build(PlayniteApi, reason, Settings.IncludeHidden);
                 var json = Serialization.ToJson(export);
                 var result = Sender.Send(url, Settings.Token, json, Settings.Gzip).GetAwaiter().GetResult();
-                State.Record(started, true, $"{reason}: {export.Games.Count} games, {json.Length / 1024} KB, {result}");
+                var ratings = written > 0 ? $", {written} ratings from the web written first" : labelsError != null ? $" (ratings from the web not fetched: {labelsError})" : "";
+                State.Record(started, true, $"{reason}: {export.Games.Count} games, {json.Length / 1024} KB, {result}{ratings}");
                 PlayniteApi.Notifications.Remove(FailureNotification);
-                if (interactive) PlayniteApi.Dialogs.ShowMessage($"Sent {export.Games.Count} games ({result}).", "Acquired Taste");
+                if (interactive) PlayniteApi.Dialogs.ShowMessage($"Sent {export.Games.Count} games ({result}){ratings}.", "Acquired Taste");
             }
             catch (Exception e)
             {
@@ -177,6 +215,9 @@ namespace AcquiredTaste.Exporter
         public DateTime? LastAttempt { get; set; }
         public string LastMessage { get; set; }
         public bool LastOk { get; set; }
+
+        // A failed quarter-hourly check for ratings: shown, without counting as a failed export.
+        public void RecordLabelsError(string message) => LastMessage = (LastMessage ?? "") + $" — then, ratings from the web not fetched: {message}";
 
         public void Record(DateTime when, bool ok, string message)
         {
