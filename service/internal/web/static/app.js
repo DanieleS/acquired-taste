@@ -192,7 +192,7 @@ function factsOf(c) {
   if (state.source?.kind === "discover") {
     out.push(`${c.played_on}${c.year ? `, ${c.year}` : ""}.`);
   } else if (c.year) {
-    out.push(`Uscito nel ${c.year}.`);
+    out.push(`Uscito nel ${c.year}${c.critics ? `, ${c.critics}/100 per la critica` : ""}.`);
   }
   if (c.sources?.length) {
     const where = "su " + listIt(c.sources);
@@ -249,7 +249,10 @@ function paint() {
   if (!node) return;
   const { status, score, interest } = state.pick;
   for (const b of node.querySelectorAll("[data-status]")) b.setAttribute("aria-checked", String(b.dataset.status === status));
-  const notPlayed = status === "not_played";
+  // A library game never launched most likely wasn't played: ask whether it interests you, unless
+  // a status says it was played (elsewhere, say).
+  const neverLaunched = state.current?.in_library && !state.current?.hours && state.source?.kind === "library";
+  const notPlayed = status === "not_played" || (status == null && neverLaunched);
   $(".score", node).hidden = notPlayed;
   $(".interest", node).hidden = !notPlayed;
   for (const b of node.querySelectorAll("[data-score]")) {

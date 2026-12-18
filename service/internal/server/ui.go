@@ -19,6 +19,7 @@ type Card struct {
 	Name       string   `json:"name"`
 	Cover      *string  `json:"cover"` // IGDB image id
 	Year       *int     `json:"year"`
+	Critics    *int     `json:"critics,omitempty"` // IGDB's critics score, 0-100
 	Genres     []string `json:"genres"`
 	Platforms  []string `json:"platforms,omitempty"`
 	Hours      *float64 `json:"hours,omitempty"`
@@ -51,13 +52,13 @@ from library_games lg left join labels l using (igdb_id)`).Scan(&out.Library, &o
 	writeJSON(w, http.StatusOK, out)
 }
 
-// queue returns library games without a judgement yet, the ones most worth judging first: played
-// games, most recent first, then the rest by how well known they are (recognising is quicker).
+// queue returns library games without a judgement yet, best reviewed by critics first; games
+// critics never reviewed come last, by IGDB's users.
 func (s *Server) queue(w http.ResponseWriter, r *http.Request) {
 	limit := intParam(r, "limit", 20, 1, 100)
 	exclude := idsParam(r, "exclude")
 	rows, err := s.db.Query(r.Context(), `
-select lg.igdb_id, coalesce(g.name, lg.name), g.cover_image_id, extract(year from g.first_release_date)::int,
+select lg.igdb_id, coalesce(g.name, lg.name), g.cover_image_id, round(g.aggregated_rating)::int, extract(year from g.first_release_date)::int,
        coalesce(g.genres[1:3], '{}'), round(lg.playtime_seconds / 3600.0, 1)::float8,
        to_char(lg.last_activity, 'YYYY-MM-DD'), lg.sources, l.status, l.score, l.interest
 from library_games lg
@@ -66,10 +67,9 @@ left join labels l using (igdb_id)
 where not lg.hidden
   and not is_labeled(l.status, l.score, l.interest)
   and not (lg.igdb_id = any($2::bigint[]))
-order by (coalesce(lg.playtime_seconds, 0) > 0) desc,
-         lg.last_activity desc nulls last,
-         lg.playtime_seconds desc nulls last,
-         g.rating_count desc nulls last
+order by g.aggregated_rating desc nulls last,
+         g.rating desc nulls last,
+         lg.playtime_seconds desc nulls last
 limit $1`, limit, exclude)
 	if err != nil {
 		serverError(w, "queue", err)
@@ -80,7 +80,7 @@ limit $1`, limit, exclude)
 	for rows.Next() {
 		c := Card{InLibrary: true}
 		var hours float64
-		if err := rows.Scan(&c.IGDBID, &c.Name, &c.Cover, &c.Year, &c.Genres, &hours, &c.LastPlayed,
+		if err := rows.Scan(&c.IGDBID, &c.Name, &c.Cover, &c.Critics, &c.Year, &c.Genres, &hours, &c.LastPlayed,
 			&c.Sources, &c.Status, &c.Score, &c.Interest); err != nil {
 			serverError(w, "queue", err)
 			return
