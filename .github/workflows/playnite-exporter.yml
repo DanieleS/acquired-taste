@@ -1,0 +1,169 @@
+name: playnite-exporter
+
+# Only the exporter's own changes build it: the rest of the repo (receiver, model) has nothing to
+# do with the .pext.
+on:
+  push:
+    branches: [main]
+    tags: ["exporter-v*"]
+    paths:
+      - playnite-exporter/**
+      - scripts/release.py
+      - .github/workflows/playnite-exporter.yml
+  pull_request:
+    paths:
+      - playnite-exporter/**
+      - scripts/release.py
+      - .github/workflows/playnite-exporter.yml
+
+# contents: to push the release commit and tag and publish the .pext. pull-requests: to read the
+# labels and notes of what was merged.
+permissions:
+  contents: write
+  pull-requests: read
+
+# One run at a time on main, so each release starts from the tag the previous one pushed. On a pull
+# request a new push makes the running build moot.
+concurrency:
+  group: playnite-exporter-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PROJECT_DIR: playnite-exporter/src/AcquiredTaste.Exporter
+
+jobs:
+  # Every push to main that touches the exporter is released: the next version comes from the
+  # labels of the pull requests merged since the last exporter-v* tag (release: major / minor /
+  # patch / skip, patch by default), the notes from their "## Release notes" sections. See
+  # scripts/release.py.
+  version:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      # main as it is now rather than the commit that triggered the run: a run that waited for the
+      # one before must see the release commit and tag it pushed.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - id: plan
+        name: Plan the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release.py plan --repo "$GITHUB_REPOSITORY" --notes release-notes.md | tee -a "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -f release-notes.md ]; then cat release-notes.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - if: steps.plan.outputs.release == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+
+  build:
+    needs: [version]
+    # version only runs on main; skipped is fine.
+    if: ${{ !cancelled() && needs.version.result != 'failure' }}
+    # Windows, like the PC it runs on: the WPF settings page compiles against the real framework.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha || github.sha }}
+
+      - name: Stamp the release version
+        if: needs.version.outputs.release == 'true'
+        run: python scripts/release.py apply ${{ needs.version.outputs.version }}
+
+      # A tag must match the version in extension.yaml and the .csproj, or the release ships a
+      # .pext that calls itself something else.
+      - name: Check tag matches version
+        if: startsWith(github.ref, 'refs/tags/exporter-v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".Substring("exporter-v".Length)
+          $yaml = (Select-String -Path "$env:PROJECT_DIR/extension.yaml" -Pattern '^Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+          $csproj = (Select-String -Path "$env:PROJECT_DIR/AcquiredTaste.Exporter.csproj" -Pattern '<Version>(.+)</Version>').Matches[0].Groups[1].Value.Trim()
+          if ($yaml -ne $tag -or $csproj -ne $tag) {
+            Write-Error "Tag exporter-v$tag, extension.yaml $yaml, .csproj ${csproj}: bump both before tagging"
+            exit 1
+          }
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build extension
+        run: dotnet build ${{ env.PROJECT_DIR }}/AcquiredTaste.Exporter.csproj -c Release
+
+      # A .pext is just a zip of the extension folder; Playnite installs it on double-click.
+      - name: Package .pext
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path "$env:PROJECT_DIR/extension.yaml" -Pattern '^Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+          $out = "$env:PROJECT_DIR/bin/Release"
+          Remove-Item "$out/*.pdb" -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/AcquiredTasteExporter_$version.zip" -Force
+          Move-Item "dist/AcquiredTasteExporter_$version.zip" "dist/AcquiredTasteExporter_$version.pext" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AcquiredTasteExporter
+          path: dist/*.pext
+
+      # A tag pushed by hand still publishes what it built.
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/exporter-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Playnite exporter ${{ github.ref_name }}
+          files: dist/*.pext
+
+  release:
+    needs: [version, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.version.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: AcquiredTasteExporter
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+
+      # Pushes made with this token don't start workflows, so the release commit doesn't build
+      # (or release) again.
+      - name: Commit, tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/release.py apply "$VERSION"
+          # Nothing to commit when the version was already bumped by hand (the first release).
+          git commit -am "Release Playnite exporter $VERSION [skip ci]" || true
+          git tag "exporter-v$VERSION"
+          # If something was merged while this built, merge it in rather than rebase: the tag stays on
+          # exactly what was built, and the newer changes go out with the next release.
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git merge --no-edit -m "Merge main after exporter release $VERSION [skip ci]" origin/main
+            git push origin HEAD:main
+          fi
+          git push origin "exporter-v$VERSION"
+          gh release create "exporter-v$VERSION" dist/*.pext --title "Playnite exporter $VERSION" --notes-file release-notes.md
